@@ -139,4 +139,4 @@ Produto tecnológico da disciplina de Controle Biológico · Lavras, MG · dezem
 
 ## Como citar
 
-> Miranda, É. J. V. C. *Laboratório virtual de controle biológico*. Universidade Federal de Lavras, 2026. Disponível em: [ENDEREÇO DO SITE].
+> Miranda, É. J. V. C. *Laboratório virtual de controle biológico*. Universidade Federal de Lavras, 2026. Disponível em: [https://github.com/elencardoso-coder/Lab-Virtual-Controle-Biologico].
