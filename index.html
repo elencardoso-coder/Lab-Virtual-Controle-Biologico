@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laboratório virtual de biocontrole</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: bancada de laboratório, precisa e didática
+   IDEA: o caderno do ensaio de confronto direto: duas placas de Petri lado a lado, régua e tabela de medições
+   PICTURE: placas de Petri desenhadas em canvas, com colônias crescendo dia a dia; lâmina de microscópio animada
+   COLOUR and TYPE: bancada clara, tinta azul-petróleo, colônias nas cores reais; IBM Plex Sans + Plex Mono nas medições
+   LAYOUT: seletores no topo, placas grandes + resultado ao lado, depois microscópio e explicação, fontes no fim */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f4,#0f1416);--card:light-dark(#fff,#182024);--ink:light-dark(#14212a,#e5ecef);--mute:light-dark(#52626b,#9fb0b8);--line:light-dark(#d9e0e3,#2b363c);--acc:#1f5fbf;--accbg:light-dark(#e6eefb,#1a2a44);--agar:light-dark(#f2e6c4,#d9c99c);--warn:#b45309}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,36px) max(4vw,16px)}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+h2{font-size:21px;margin:0 0 10px}h3{font-size:17px;margin:0 0 6px}
+.lede{color:var(--mute);margin:0 0 18px;max-width:72ch}
+.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
+@media(max-width:860px){.pick{grid-template-columns:1fr}}
+fieldset{border:0;margin:0;padding:0}legend{font-weight:700;font-size:14px;color:var(--mute);margin-bottom:6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:10px;border:2px solid var(--line);background:var(--card);cursor:pointer;font-size:15px}
+.seg input{position:absolute;opacity:0}.seg label:has(input:checked){border-color:var(--acc);background:var(--accbg)}
+.seg label:has(input:focus-visible){outline:3px solid var(--acc);outline-offset:2px}
+.seg label:has(input:disabled){opacity:.45;cursor:not-allowed}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;border:1px solid #0003}
+.bench{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){.bench{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.dishes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dish{position:relative}.dish canvas{width:100%;aspect-ratio:1;display:block}
+.dlab{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:4px}
+.dlab b{font-size:15px}.mono{font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+button{font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer}
+button.ghost{background:none;color:var(--acc)}
+button:focus-visible,input[type=range]:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.slider{flex:1 1 220px;display:flex;align-items:center;gap:10px}input[type=range]{width:100%;accent-color:var(--acc);height:44px}
+.big{font:700 clamp(46px,6vw,64px)/1 "IBM Plex Sans",sans-serif;color:var(--acc)}
+.range{position:relative;height:14px;border-radius:7px;background:var(--line);margin:14px 0 4px}
+.range i{position:absolute;top:0;bottom:0;border-radius:7px;background:color-mix(in srgb,var(--acc) 35%,transparent)}
+.range b{position:absolute;top:-5px;width:4px;height:24px;border-radius:2px;background:var(--acc);transform:translateX(-2px)}
+.scale{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:14.5px;margin-top:10px}
+th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--mute);font-weight:600}tr.on td{background:var(--accbg);font-weight:700}
+.flag{border:2px solid var(--warn);color:var(--warn);border-radius:10px;padding:8px 10px;font-size:14px;margin-top:10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;margin-top:18px;align-items:start}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+.micro{display:block;width:100%;aspect-ratio:1;max-width:380px;margin:0 auto;border-radius:50%;border:10px solid #2a3338;background:#eef3ef}
+.steps{display:grid;gap:10px}.steps div{border-top:1px solid var(--line);padding-top:10px}
+.refs{font-size:14px;margin:6px 0 0;padding-left:18px}.refs li{margin-bottom:4px}
+a{color:var(--acc)}
+.note{font-size:13.5px;color:var(--mute);margin-top:18px;max-width:90ch}
+@keyframes coil{to{stroke-dashoffset:0}}@keyframes fade{50%{opacity:.25}}@keyframes drift{to{transform:translate(var(--dx),var(--dy));opacity:0}}@keyframes swell{50%{transform:scale(1.25)}}
+.coil{stroke-dasharray:900;stroke-dashoffset:900;animation:coil 4s ease-in-out infinite alternate}
+.leak{animation:fade 2.4s ease-in-out infinite}.lp{animation:drift 2.6s linear infinite}.sw{transform-box:fill-box;transform-origin:center;animation:swell 2.4s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.coil,.leak,.lp,.sw{animation:none;stroke-dashoffset:0}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<h1>Laboratório virtual de controle biológico</h1>
+<p class="lede">Escolha um fitopatógeno e um agente de biocontrole. Acompanhe, dia a dia, o ensaio de confronto direto (cultura pareada) ao lado da placa controle e veja, no microscópio, como os organismos interagem.</p>
+
+<div class="pick">
+<fieldset><legend>1. Fitopatógeno</legend><div class="seg" id="pP"></div></fieldset>
+<fieldset><legend>2. Agente de biocontrole</legend><div class="seg" id="pA"></div></fieldset>
+<fieldset><legend>3. Isolado do agente</legend><div class="seg" id="pI"></div></fieldset>
+</div>
+
+<div class="bench">
+<div class="card">
+<div class="dishes">
+<div class="dish"><div class="dlab"><b>Controle</b><span>só o patógeno · raio <span class="mono" id="rC">0,0 cm</span></span></div><canvas id="cC" aria-label="Placa controle com o patógeno sozinho"></canvas></div>
+<div class="dish"><div class="dlab"><b>Confronto direto</b><span>raio <span class="mono" id="rT">0,0 cm</span></span></div><canvas id="cT" aria-label="Placa de confronto direto entre patógeno e agente"></canvas></div>
+</div>
+<div class="ctrl">
+<button id="play">▶ Incubar</button>
+<div class="slider"><span class="mono" id="dlab">Dia 0</span><input type="range" id="day" min="0" max="7" step="0.25" value="0" aria-label="Dia de incubação"></div>
+<button class="ghost" id="reset">Recomeçar</button>
+</div>
+<p class="note" style="margin-top:8px" id="dishNote"></p>
+</div>
+
+<div class="card">
+<h2>Resultado</h2>
+<div style="font-size:14px;color:var(--mute)">Inibição do crescimento radial do patógeno</div>
+<div class="big mono" id="pirg">0%</div>
+<div style="font-size:14px;margin-top:4px" id="pirgTxt"></div>
+<div class="range" id="rng"><i id="rngI"></i><b id="rngB"></b></div>
+<div class="scale"><span>0%</span><span>faixa na literatura</span><span>100%</span></div>
+<div id="flag"></div>
+<table aria-label="Medições por dia"><thead><tr><th>Dia</th><th>Controle (cm)</th><th>Confronto (cm)</th><th>Inibição</th></tr></thead><tbody id="tb"></tbody></table>
+<p style="font-size:13.5px;color:var(--mute);margin:8px 0 0">Inibição = (C − T) ÷ C × 100, em que C é o raio do patógeno na placa controle e T, o raio na direção do agente.</p>
+</div>
+</div>
+
+<div class="two">
+<div class="card">
+<h2>No microscópio</h2>
+<svg class="micro" id="micro" viewBox="0 0 300 300" role="img" aria-label="Interação entre hifas e agente vista ao microscópio"></svg>
+<p id="microTxt" style="margin:12px 0 0"></p>
+</div>
+<div class="card">
+<h2 id="pairTitle"></h2>
+<div class="steps">
+<div><h3>Como ocorre a interação</h3><p id="how" style="margin:0"></p></div>
+<div><h3>O que observar na placa</h3><p id="place" style="margin:0"></p></div>
+<div><h3>Resultados experimentais</h3><p id="res" style="margin:0"></p><ul class="refs" id="refs"></ul></div>
+</div>
+</div>
+</div>
+
+<p class="note">Simulação didática: o crescimento das colônias é um modelo simples, ajustado para chegar no dia 7 ao percentual de inibição relatado na literatura para cada par. As cores e formas são esquemáticas. Resultados in vitro variam com o isolado, o meio e o momento da leitura, e não equivalem à eficiência no campo.</p>
+</main>
+<footer style="border-top:1px solid var(--line);background:var(--card)">
+<div class="wrap" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 24px;padding-block:20px;font-size:14.5px">
+<div><b>Élen Juliane Vasconcelos Cardoso Miranda</b><br>Programa de Pós-Graduação em Fitopatologia · Universidade Federal de Lavras (UFLA)</div>
+<div style="color:var(--mute)">Produto tecnológico da disciplina de Controle Biológico<br>Lavras, MG · dezembro de 2026</div>
+</div>
+</footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const PAT={
+ scl:{name:'Sclerotinia sclerotiorum',short:'Sclerotinia',dz:'mofo-branco',rate:2.2,col:'#fbfaf5',edge:'#d8d2c4'},
+ rhi:{name:'Rhizoctonia solani',short:'Rhizoctonia',dz:'tombamento e podridões de raiz',rate:1.9,col:'#dcc7a3',edge:'#a8895a'},
+ fus:{name:'Fusarium oxysporum',short:'Fusarium',dz:'murcha de Fusarium',lab:'murcha de Fusarium',rate:0.95,col:'#ecc9e0',edge:'#b07aa0'},
+ col:{name:'Colletotrichum gloeosporioides',short:'Colletotrichum',dz:'antracnose',lab:'antracnose',rate:0.7,col:'#e4e1dc',edge:'#8f8a84'}};
+const AG={
+ tri:{name:'Trichoderma',type:'fungo',col:'#e6f3df',spore:'#2f8f46',ar:1.6,ov:1.0,mech:'Micoparasitismo, antibiose e competição'},
+ bac:{name:'Bacillus',type:'bactéria',col:'#efe4c2',spore:'#cdb978',mech:'Antibiose por lipopeptídeos'},
+ clo:{name:'Clonostachys rosea',type:'fungo',col:'#fbece6',spore:'#e2a993',ar:0.55,ov:0.45,mech:'Micoparasitismo'},
+ str:{name:'Streptomyces',type:'actinobactéria',col:'#eeece6',spore:'#9b988f',mech:'Antibiose por antibióticos e enzimas'}};
+const L=(t,u)=>[t,u];
+const PAIR={
+ scl_tri:{v:[60,62,63],iso:['T. asperellum (60%)','Típico (62%)','T. afroharzianum (63%)'],
+  how:'As hifas do Trichoderma crescem em direção à Sclerotinia, enrolam-se nas hifas dela e liberam enzimas que degradam a parede celular. Compostos voláteis do Trichoderma também freiam o patógeno à distância.',
+  place:'A colônia branca da Sclerotinia para de avançar na linha de contato. O Trichoderma passa por cima dela, e a área fica verde com os esporos. Na placa pareada aparecem bem menos escleródios pretos.',
+  res:'Quatro espécies de Trichoderma inibiram 60,1–63,1% do micélio em confronto direto e 90,3–94,1% por voláteis, que também suprimiram a formação de escleródios. Em outro estudo, 5 de 11 isolados passaram de 60%.',
+  refs:[L('Herrera-Rodriguez et al., Plants 15(1):156','https://www.mdpi.com/2223-7747/15/1/156'),L('IJMS 26(1):201','https://www.mdpi.com/1422-0067/26/1/201')]},
+ scl_bac:{v:[45,60,74],iso:['B. amyloliquefaciens VB7 (45%)','Típico (60%)','B. subtilis BS-2301 (74%)'],
+  how:'O Bacillus libera lipopeptídeos (iturina, fengicina, surfactina) que se difundem no ágar e danificam a membrana das hifas. O patógeno para antes de encostar na bactéria.',
+  place:'Forma-se uma zona clara de inibição (halo) entre a estria de Bacillus e a Sclerotinia. A colônia do fungo fica com a frente reta e não forma escleródios desse lado.',
+  res:'B. subtilis BS-2301 inibiu até 74% em confronto e placa dividida, com produção de espécies reativas de oxigênio nas hifas. B. amyloliquefaciens VB7 inibiu 45% do micélio e 100% da produção de escleródios.',
+  refs:[L('BS-2301 · Frontiers in Plant Science (2024)','https://doaj.org/article/6ee01cf21ff94ed2939e3fc8d22bb8d1'),L('Vinodkumar et al., Front. Microbiol. 8:446 (2017)','https://pmc.ncbi.nlm.nih.gov/articles/PMC5364326')]},
+ scl_clo:{v:[80,80,80],iso:['TNAU-CR 02 (79,6%)'],
+  how:'A Clonostachys é uma micoparasita: suas hifas seguem as do patógeno, penetram e colonizam o micélio e os escleródios por dentro.',
+  place:'A Clonostachys cresce devagar, com micélio branco-rosado. Depois do contato, avança sobre a colônia da Sclerotinia, que quase não forma escleródios.',
+  res:'O isolado TNAU-CR 02 inibiu 79,63% do micélio em confronto; ao microscópio eletrônico, conídios da Clonostachys destruíam o córtex dos escleródios. O extrato bruto de antibióticos inibiu 97,17%.',
+  refs:[L('Venkatesan et al., Plants 12(1):199 (2023)','https://pmc.ncbi.nlm.nih.gov/articles/PMC9824872'),L('Sun et al., Sci. Rep. 5:18169 (2015)','https://pmc.ncbi.nlm.nih.gov/articles/PMC4677357')]},
+ rhi_tri:{v:[44,64,71],iso:['T. virens (44%)','T. asperellum UGM-LHAF (64%)','T. harzianum TUZ16 (71%)'],
+  how:'As hifas do Trichoderma se enrolam nas da Rhizoctonia, que incham e murcham. Enzimas como quitinases e glucanases digerem a parede do patógeno.',
+  place:'A Rhizoctonia (marrom-clara) para na linha de contato, e o Trichoderma cobre a colônia dela em poucos dias.',
+  res:'T. asperellum inibiu 64,23% em confronto e 68,5% com filtrado; T. harzianum TUZ16 chegou a 70,97% com forte hiperparasitismo; T. virens, 44,16%. Ao microscópio, o enrolamento aparece já após 1 dia de contato.',
+  refs:[L('Nurhayati et al., JPTI (UGM)','https://journal.ugm.ac.id/jpti/article/download/65290/31796'),L('T. harzianum TUZ16 · Dergipark','https://dergipark.org.tr/tr/download/article-file/4783513'),L('T. virens · PMC9495574','https://pmc.ncbi.nlm.nih.gov/articles/PMC9495574'),L('Enrolamento de hifas · Egypt. J. Biol. Pest Control (2023)','https://ejbpc.springeropen.com/articles/10.1186/s41938-023-00729-5/figures/6')]},
+ rhi_bac:{v:[57,77,83],iso:['B. velezensis BV01, mínimo (57%)','B. velezensis B13 (77%)','B. velezensis BV01, máximo (83%)'],
+  how:'Os metabólitos do Bacillus difundem no meio e deformam as hifas da Rhizoctonia antes do contato.',
+  place:'Halo claro largo entre a estria bacteriana e o fungo. As hifas na borda da colônia ficam distorcidas.',
+  res:'B. velezensis B13 inibiu 77,33% de R. solani; ao microscópio eletrônico, o micélio aparecia distorcido e deformado. B. velezensis BV01 inibiu 57–83% de oito patógenos, incluindo R. solani.',
+  refs:[L('Naveena et al., Front. Plant Sci. (2025)','https://www.frontiersin.org/articles/10.3389/fpls.2025.1554867/full'),L('B. velezensis BV01 · Microorganisms 11:2627','https://www.mdpi.com/2076-2607/11/11/2627')]},
+ rhi_clo:{v:null,iso:['Sem dado'],ill:50,
+  how:'A Clonostachys parasita as hifas e os escleródios da Rhizoctonia. Estudos de expressão gênica acompanham as fases antes, durante e depois do contato.',
+  place:'Depois do contato, a Clonostachys avança sobre a Rhizoctonia. Em batata, ela foi encontrada parasitando os escleródios do patógeno nos tubérculos.',
+  res:'Não encontramos percentual de inibição em confronto direto para este par: os estudos descrevem o parasitismo, inclusive ao microscópio eletrônico, sem medir o raio.',
+  refs:[L('Bionectria (Clonostachys) sp. 6.21 · Embrapa (2015)','https://www.alice.cnptia.embrapa.br/alice/bitstream/doc/1030877/1/2015AP07.pdf'),L('Transcriptoma · J. Fungi 9(8):818 (2023)','https://pmc.ncbi.nlm.nih.gov/articles/PMC10455738')]},
+ fus_tri:{v:[31,40,47],iso:['Isolado mais fraco (31%)','Típico (40%)','Isolado mais forte (47%)'],
+  how:'O Trichoderma cresce mais rápido que o Fusarium, ocupa o espaço e depois cresce sobre a colônia do patógeno, parasitando as hifas.',
+  place:'O Fusarium (rosado-violáceo) cresce devagar e é cercado pelo Trichoderma, que esporula em verde por cima dele.',
+  res:'Isolados nativos de Trichoderma inibiram 31,17–47,37% de Fusarium em confronto e 44,48–52,39% com filtrados. Contra F. oxysporum do maracujá, o Trichoderma atingiu 7,42 cm de raio, contra 1,99 cm do patógeno.',
+  refs:[L('PMC9574124','https://pmc.ncbi.nlm.nih.gov/articles/PMC9574124'),L('Rev. Fac. Nac. Agron. Medellín','https://revistas.unal.edu.co/index.php/refame/article/download/24872/25404/87293'),L('PMC6689972','https://pmc.ncbi.nlm.nih.gov/articles/PMC6689972/figure/F2')]},
+ fus_bac:{v:[48,55,58],iso:['B. amyloliquefaciens FZB24 (48%)','B. velezensis ERBS10 (56%)','B. velezensis ERBS51 (58%)'],
+  how:'Os lipopeptídeos do Bacillus danificam as hifas e impedem a germinação dos esporos do Fusarium. A presença do fungo pode até aumentar a produção desses compostos.',
+  place:'Halo de inibição entre a estria e a colônia rosada do Fusarium, que fica com a frente reta.',
+  res:'B. velezensis ERBS51 e ERBS10 inibiram 58,43% e 55,68% de F. oxysporum f. sp. lycopersici; B. amyloliquefaciens FZB24, 48,3%. Em outro estudo, a presença do Fusarium aumentou a produção de bacilomicina D.',
+  refs:[L('Devi et al., Egypt. J. Biol. Pest Control (2021)','https://link.springer.com/content/pdf/10.1186/s41938-021-00499-y.pdf'),L('FZB24 · Agris (2018)','https://agris.fao.org/search/en/records/65df3bab4c5aef494fe1245f'),L('Assena et al., BMC Microbiol. (2024)','https://pmc.ncbi.nlm.nih.gov/articles/PMC11212183')]},
+ fus_clo:{v:[53,53,53],iso:['ACM941 (53%)'],
+  how:'A Clonostachys parasita as hifas do Fusarium e também produz compostos que impedem a germinação dos esporos.',
+  place:'Crescimento lento e branco-rosado da Clonostachys, que depois do contato avança sobre o Fusarium.',
+  res:'O isolado ACM941 reduziu 53% do crescimento micelial de Fusarium graminearum em confronto e suprimiu completamente a germinação de macroconídios em 6 horas. Atenção: o dado é para F. graminearum, não F. oxysporum.',
+  refs:[L('Xue et al., Cereal Res. Commun. 36 (2008)','https://link.springer.com/article/10.1556/CRC.36.2008.Suppl.B.62'),L('PMC7496986','https://pmc.ncbi.nlm.nih.gov/articles/PMC7496986')]},
+ scl_str:{v:[58,70,81],iso:['Mesmo dia do patógeno (58%)','Típico (70%)','3 dias antes do patógeno (81%)'],
+  how:'O Streptomyces produz antibióticos e enzimas que se difundem no ágar e inibem o crescimento das hifas, sem contato direto.',
+  place:'Halo de inibição ao redor da colônia calcária do Streptomyces. Como a Sclerotinia cresce muito rápido, o Streptomyces costuma ser repicado 2 a 3 dias antes; quanto mais cedo, maior a inibição (veja os isolados).',
+  res:'Num ensaio padronizado, a inibição da Sclerotinia passou de 58,43% (inoculação no mesmo dia) para até 80,99% (Streptomyces 3 dias antes). S. cyaneus ZEA17I inibiu 79,49%.',
+  refs:[L('Kunova et al., BMC Microbiology 16:272 (2016)','https://pmc.ncbi.nlm.nih.gov/articles/PMC5103511')]},
+ rhi_str:{v:[52,68,97],iso:['Streptomyces M2A2 (52%)','S. cyaneus ZEA17I (68%)','S. cellulosae Actino 48 (97%)'],
+  how:'Antibióticos e quitinases do Streptomyces degradam a parede das hifas da Rhizoctonia à distância.',
+  place:'Halo de inibição entre a colônia do Streptomyces e a Rhizoctonia; a frente do fungo fica reta e mais clara.',
+  res:'Streptomyces M2A2 reduziu 52% do crescimento de R. solani após 96 h; S. cyaneus ZEA17I, 67,54%; e S. cellulosae Actino 48, produtora de quitinase, chegou a 97%.',
+  refs:[L('Bragantia (SciELO) · arroz','https://scielo.br/j/brag/a/CTrL4fR6MVbYxDNc454DYhS/?lang=en'),L('S. cellulosae Actino 48 · PMC11312809','https://pmc.ncbi.nlm.nih.gov/articles/PMC11312809'),L('Kunova et al., BMC Microbiology (2016)','https://pmc.ncbi.nlm.nih.gov/articles/PMC5103511')]},
+ fus_str:{v:[34,56,60],iso:['S. cyaneus ZEA17I (34%)','Típico (56%)','3 dias antes do patógeno (60%)'],
+  how:'Os metabólitos do Streptomyces freiam o Fusarium à distância; como o Fusarium cresce mais devagar, a antecipação do Streptomyces muda pouco o resultado.',
+  place:'Halo estreito entre o Streptomyces e a colônia rosada do Fusarium.',
+  res:'Contra F. oxysporum f. sp. lactucae, a inibição ficou entre 55,7% e 60,3%, quase igual em qualquer dia de inoculação do Streptomyces; o isolado ZEA17I inibiu 34,06%.',
+  refs:[L('Kunova et al., BMC Microbiology 16:272 (2016)','https://pmc.ncbi.nlm.nih.gov/articles/PMC5103511')]},
+ col_tri:{v:[74,92,100],iso:['T. harzianum (73,6%)','T. atroviride (92%)','T. asperellum (100%)'],
+  how:'O Trichoderma cresce bem mais rápido que o Colletotrichum, ocupa a placa e parasita as hifas do patógeno.',
+  place:'O Colletotrichum (cinza) fica restrito ao redor do disco, e o Trichoderma cobre a colônia e esporula em verde por cima.',
+  res:'Dois isolados de T. asperellum chegaram a 100% de inibição e micoparasitismo grau 4 após 10–12 dias. T. atroviride inibiu 92% e T. harzianum, 73,6%.',
+  refs:[L('Echeverri et al., Revista UIS Ingenierías','https://revistas.uis.edu.co/index.php/revistauisingenierias/article/download/8954/9927?inline=1'),L('T. atroviride e T. harzianum · Unisda','https://e-jurnal.unisda.ac.id/index.php/agro/article/download/13076/4864')]},
+ col_bac:{v:[49,61,62],iso:['Isolado BL-59 (49%)','B. velezensis (61%)','B. subtilis (62%)'],
+  how:'Lipopeptídeos e outros metabólitos do Bacillus inibem o crescimento e a germinação dos conídios do Colletotrichum.',
+  place:'Halo de inibição entre a estria de Bacillus e a colônia cinza do Colletotrichum.',
+  res:'Contra C. asianum (manga), B. subtilis, B. siamensis e B. velezensis inibiram 61,76%, 61,32% e 61,12%. O isolado BL-59 inibiu 49,31% em confronto e 60% por voláteis.',
+  refs:[L('UAS Bangalore (2024) · antracnose da manga','https://old.uasbangalore.edu.in/images/2024-3rd-Issue/32.pdf'),L('BL-59 · Int. J. Agric. Technol. 17(6) (2021)','https://li04.tci-thaijo.org/index.php/IJAT/article/download/6328/852/38176'),L('Rungjindamai · J. Plant Prot. Res. 56(3)','https://journals.pan.pl/Content/102318/PDF/JPPR_56(3)_RC1_Rungjindamai.pdf')]},
+ col_clo:{v:[11,18,35],iso:['10 °C em BDA (11%)','20 °C em BDA (18%)','30 °C em BDA (35%)'],
+  how:'A Clonostachys parasita as hifas do Colletotrichum, mas cresce devagar e depende muito da temperatura.',
+  place:'Pouca diferença entre as placas: a Clonostachys demora a alcançar o patógeno. Aqui os isolados representam temperaturas de incubação, não linhagens diferentes.',
+  res:'Em cultura pareada por 12 dias, a inibição de C. gloeosporioides por C. rosea foi de 11% a 10 °C, 18% a 20 °C e 35% a 30 °C em BDA. Um bom exemplo de como as condições mudam o resultado.',
+  refs:[L('Flores-Bazauri et al., Atena Editora (2023)','https://atenaeditora.com.br/catalogo/dowload-post/79110')]},
+ col_str:{v:[34,56,89],iso:['Mais fraco de 146 isolados (34%)','Típico (56%)','Isolado da Amazônia (até 89%)'],
+  how:'Antibióticos do Streptomyces inibem o Colletotrichum à distância.',
+  place:'Halo de inibição ao redor da colônia do Streptomyces.',
+  res:'Contra C. gloeosporioides, 146 isolados de Streptomyces inibiram 34,33–59,89% (pimenta) e 7 isolados, 49,10–59,63% (manga). Isolados de sedimentos da Amazônia inibiram 56,3–88,6% de sete espécies de Colletotrichum; S. murinus MPUR 40.3 reduziu a antracnose em frutos em 95%.',
+  refs:[L('Bunkoed et al., NPRU (2025) · pimenta','https://publication.npru.ac.th/handle/123456789/2297'),L('Sripaen et al., NPRU (2025) · manga','https://publication.npru.ac.th/handle/123456789/2289'),L('Silva et al., Microorganisms 13:2713 (Amazônia)','https://www.mdpi.com/2076-2607/13/12/2713')]}
+};
+let pk='scl',ak='tri',ik=1,day=0,timer=null,S=null;
+// ---------- modelo ----------
+const DIST=7;
+function model(){
+  const p=PAT[pk],a=AG[ak],pr=PAIR[pk+'_'+ak];
+  const vals=pr.v||[pr.ill,pr.ill,pr.ill];const tgt=(vals[Math.min(ik,vals.length-1)]??vals[0])/100;
+  const C=t=>Math.min(p.rate*t,DIST),Cend=C(7),Tend=Math.max(Cend*(1-tgt),0.002);
+  if(ak==='bac'||ak==='str'){
+    const T=t=>Tend*(1-Math.exp(-p.rate*t/Tend))/(1-Math.exp(-p.rate*7/Tend));
+    return{C,T:t=>Math.min(T(t),Tend,C(t)),A:t=>ak==='str'?0.35+0.06*t:0.25+0.04*t,tgt,vals,bac:true};
+  }
+  let tc=Math.min((DIST-Tend)/a.ar,6);if(Tend/tc>p.rate)tc=Tend/p.rate;
+  const rp=Tend/tc,ra=(DIST-Tend)/tc;
+  const T=t=>Math.min(rp*t,Tend);
+  const A=t=>t<=tc?ra*t:(DIST-Tend)+a.ov*(t-tc);
+  return{C,T,A,tc,tgt,vals,bac:false,ra};
+}
+// ---------- desenho ----------
+function rng(seed){return()=>{seed=(seed*16807)%2147483647;return seed/2147483647}}
+function setup(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.width*d;const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);return{c,W:r.width}}
+function dish(c,W){const R=W/2-6;c.clearRect(0,0,W,W);c.save();c.translate(W/2,W/2);
+  c.beginPath();c.arc(0,0,R+4,0,7);c.fillStyle='#c9d2d6';c.fill();
+  c.beginPath();c.arc(0,0,R,0,7);const g=c.createRadialGradient(-R*.3,-R*.3,R*.1,0,0,R);g.addColorStop(0,'#f6ecd0');g.addColorStop(1,'#e6d4a6');c.fillStyle=g;c.fill();
+  c.clip();return R/4.5}
+function colony(c,s,cx,r,base,edge,seed,clipL,clipR){
+  if(r<=0)return;c.save();c.beginPath();c.rect((clipL??-99)*s,-99*s,((clipR??99)-(clipL??-99))*s,198*s);c.clip();
+  const g=c.createRadialGradient(cx*s,0,0,cx*s,0,r*s);g.addColorStop(0,base);g.addColorStop(.85,base);g.addColorStop(1,edge);
+  c.beginPath();c.arc(cx*s,0,r*s,0,7);c.fillStyle=g;c.globalAlpha=.95;c.fill();
+  const R=rng(seed);c.globalAlpha=.35;c.strokeStyle=edge;c.lineWidth=1;
+  for(let i=0;i<Math.min(260,r*60);i++){const an=R()*6.283,d=Math.sqrt(R())*r,x=cx+Math.cos(an)*d,y=Math.sin(an)*d;c.beginPath();c.moveTo(x*s,y*s);c.lineTo((x+Math.cos(an)*.25)*s,(y+Math.sin(an)*.25)*s);c.stroke()}
+  c.restore()}
+function plug(c,s,x){c.beginPath();c.arc(x*s,0,.3*s,0,7);c.fillStyle='#8a7a55';c.globalAlpha=.6;c.fill();c.globalAlpha=1}
+function sclerotia(c,s,cx,r,n,seed,clipR){const R=rng(seed);c.fillStyle='#1b1b1b';for(let i=0;i<n;i++){const an=R()*6.283,d=(.35+.6*R())*r,x=cx+Math.cos(an)*d,y=Math.sin(an)*d;if(clipR!=null&&x>clipR-.2)continue;c.beginPath();c.ellipse(x*s,y*s,.16*s,.11*s,an,0,7);c.fill()}}
+function ruler(c,s,x0,x1){c.save();c.setLineDash([4,4]);c.strokeStyle='#1f5fbf';c.lineWidth=2;c.beginPath();c.moveTo(x0*s,0);c.lineTo(x1*s,0);c.stroke();c.restore()}
+function draw(){
+  if(!S)return;const p=PAT[pk],a=AG[ak],t=day;
+  const pc=-3.5,ac=3.5;
+  {const{c,W}=setup($('cC'));const s=dish(c,W);const r=S.C(t);
+   colony(c,s,pc,Math.min(PAT[pk].rate*t,9.5),p.col,p.edge,7);plug(c,s,pc);
+   if(pk==='scl'&&t>3)sclerotia(c,s,pc,Math.min(PAT[pk].rate*t,8),Math.round((t-3)*5),11);
+   ruler(c,s,pc,pc+r);c.restore();}
+  {const{c,W}=setup($('cT'));const s=dish(c,W);const T=S.T(t),A=S.A(t),Cside=Math.min(p.rate*t,9.5);
+   const front=pc+T;
+   if(S.bac){
+     colony(c,s,pc,Math.min(Cside,8),p.col,p.edge,7,null,front);plug(c,s,pc);
+     c.save();c.fillStyle=a.col;c.strokeStyle=a.spore;c.lineWidth=2;const w=A*2;c.beginPath();if(ak==='str'){c.arc(ac*s,0,A*1.6*s,0,7)}else{c.roundRect((ac-w/2)*s,-2.6*s,w*s,5.2*s,w*s/2)}c.fill();c.stroke();if(ak==='str'){c.beginPath();c.arc(ac*s,0,A*1.6*s*.55,0,7);c.strokeStyle=a.spore;c.globalAlpha=.5;c.stroke();c.globalAlpha=1}
+     if(t>0.5){c.setLineDash([3,5]);c.strokeStyle='#1f5fbf';c.globalAlpha=.6;c.beginPath();c.moveTo((front+.05)*s,-3*s);c.lineTo((front+.05)*s,3*s);c.stroke()}
+     c.restore();
+   }else{
+     const contact=S.tc!=null&&t>S.tc, aLeft=ac-A;
+     colony(c,s,pc,Math.min(Cside,8),p.col,p.edge,7,null,Math.max(front,aLeft));plug(c,s,pc);
+     if(pk==='scl'&&t>3.5)sclerotia(c,s,pc,Math.min(Cside,8),Math.round((t-3.5)*1.5),11,front);
+     const ra=S.ra*t+(contact?a.ov*(t-S.tc):0);
+     c.save();c.globalAlpha=contact?.88:1;colony(c,s,ac,Math.min(Math.max(ra,A),9.5),a.col,a.spore,23,contact?aLeft:front,null);c.restore();
+     if(t>1.2){c.save();c.beginPath();c.rect(Math.max(aLeft,contact?aLeft:front)*s,-99*s,99*s,198*s);c.clip();c.globalAlpha=.3;c.fillStyle=a.spore;const sp=Math.max(0,Math.min(A,9)-1.1);
+       for(let k=sp;k>0;k-=.55){c.beginPath();c.arc(ac*s,0,k*s,0,7);c.lineWidth=.22*s;c.strokeStyle=a.spore;c.stroke()}c.restore()}
+     plug(c,s,ac);
+   }
+   ruler(c,s,pc,front);c.restore();}
+  const C=S.C(t),T=S.T(t),inh=C>0?(C-T)/C*100:0;
+  $('rC').textContent=C.toFixed(1).replace('.',',')+' cm';$('rT').textContent=T.toFixed(1).replace('.',',')+' cm';
+  $('dlab').textContent='Dia '+(Math.round(t*4)/4).toString().replace('.',',');$('day').value=t;
+  $('pirg').textContent=Math.round(inh)+'%';
+  $('pirgTxt').textContent=t<7?`no dia ${Math.floor(t)} · a leitura final é no dia 7`:`leitura final (dia 7) · alvo da literatura: ${Math.round(S.tgt*100)}%`;
+  [...$('tb').rows].forEach((r,i)=>r.classList.toggle('on',Math.floor(t)===i+1));
+}
+function table(){
+  let h='';for(let d=1;d<=7;d++){const C=S.C(d),T=S.T(d);h+=`<tr><td>${d}</td><td class="mono">${C.toFixed(1).replace('.',',')}</td><td class="mono">${T.toFixed(1).replace('.',',')}</td><td class="mono">${Math.round((C-T)/C*100)}%</td></tr>`}
+  $('tb').innerHTML=h;
+}
+// ---------- microscópio ----------
+function micro(){
+  const p=PAT[pk],a=AG[ak];let o=`<rect width="300" height="300" fill="#eef3ef"/>`;
+  const hy=`<path d="M-10 160 C60 150 120 170 180 158 S260 150 310 162" stroke="${p.edge}" stroke-width="16" fill="none" stroke-linecap="round"/><path d="M-10 160 C60 150 120 170 180 158 S260 150 310 162" stroke="${p.col}" stroke-width="10" fill="none"/>`;
+  const hy2=`<path d="M80 300 C90 240 70 210 100 160" stroke="${p.edge}" stroke-width="14" fill="none"/><path d="M80 300 C90 240 70 210 100 160" stroke="${p.col}" stroke-width="8" fill="none"/>`;
+  if(ak==='bac'||ak==='str'){
+    o+=hy+`<g class="sw"><circle cx="300" cy="162" r="16" fill="${p.col}" stroke="${p.edge}" stroke-width="3"/></g>`;
+    o+=`<g class="leak" fill="${p.edge}"><circle cx="200" cy="140" r="4"/><circle cx="214" cy="178" r="3"/><circle cx="150" cy="176" r="3"/></g>`;
+    if(ak==='str'){o+=`<g fill="none" stroke="#6f6c64" stroke-width="3" stroke-linecap="round"><path d="M20 60 C50 55 70 70 110 62"/><path d="M50 58 C55 40 70 32 86 26"/><path d="M80 66 C84 84 96 96 112 100"/><path d="M30 90 C50 86 64 92 80 88"/></g><g fill="#9b988f">${[0,1,2,3,4].map(i=>`<circle cx="${88+i*7}" cy="${25-i*2}" r="3.4"/>`).join('')}</g>`}
+    else for(let i=0;i<9;i++){const x=40+(i%3)*28,y=40+Math.floor(i/3)*24;o+=`<rect x="${x}" y="${y}" width="22" height="10" rx="5" fill="${a.spore}" transform="rotate(${(i*23)%40-20} ${x+11} ${y+5})"/>`}
+    for(let i=0;i<10;i++)o+=`<circle class="lp" cx="${80+(i%4)*10}" cy="${70+(i%3)*10}" r="3.5" fill="#1f5fbf" style="--dx:${100+i*8}px;--dy:${70+(i%4)*8}px;animation-delay:${i*.26}s"/>`;
+    o+=`<text x="150" y="246" text-anchor="middle" font-size="13" fill="#14212a" font-family="IBM Plex Sans, sans-serif">${ak==='str'?'antibióticos (azul) atingem a hifa':'lipopeptídeos (azul) atingem a hifa'}</text>`;
+  }else{
+    const ac=a.spore;
+    o+=hy+(pk==='scl'?`<ellipse cx="236" cy="70" rx="44" ry="30" fill="#1f1f1f"/><ellipse cx="236" cy="70" rx="34" ry="21" fill="#4a3f2c"/>`:'');
+    o+=`<path class="coil" d="M-10 120 C30 120 40 140 60 150 ${[...Array(8)].map((_,i)=>`C${70+i*18} ${i%2?178:136} ${78+i*18} ${i%2?178:136} ${86+i*18} 160`).join(' ')} C250 150 270 130 310 120" stroke="${ak==='tri'?'#2f8f46':'#d08f78'}" stroke-width="7" fill="none" stroke-linecap="round"/>`;
+    o+=`<g class="leak" fill="#f3c843">${[0,1,2,3,4].map(i=>`<circle cx="${100+i*26}" cy="${i%2?186:132}" r="4"/>`).join('')}</g>`;
+    if(ak==='tri')o+=`<g fill="#2f8f46">${[0,1,2,3,4,5].map(i=>`<circle cx="${40+i*9}" cy="${86-(i%2)*8}" r="5"/>`).join('')}</g><path d="M30 120 L40 95" stroke="#2f8f46" stroke-width="5"/>`;
+    o+=`<text x="150" y="246" text-anchor="middle" font-size="13" fill="#14212a" font-family="IBM Plex Sans, sans-serif">hifa do agente enrolada na do patógeno</text>`;
+  }
+  $('micro').innerHTML=o;
+  $('microTxt').textContent=ak==='str'?`Sem contato: os filamentos de ${a.name}, com cadeias de esporos, liberam antibióticos e enzimas que se difundem e atingem a hifa de ${p.short}.`:ak==='bac'?`Sem contato: as células de ${a.name} liberam lipopeptídeos que se difundem e atingem a hifa de ${p.short}. A ponta da hifa incha e o conteúdo vaza.`:
+    `Contato direto: a hifa de ${a.name} reconhece a de ${p.short}, enrola-se nela e libera enzimas (pontos amarelos) que digerem a parede celular.${pk==='scl'?' Os escleródios também são colonizados.':''}`;
+}
+// ---------- interface ----------
+function seg(el,name,items,cur){el.innerHTML=items.map(([k,lab,col])=>`<label><input type="radio" name="${name}" value="${k}" ${k==cur?'checked':''}>${col?`<span class="dot" style="background:${col}"></span>`:''}${lab}</label>`).join('')}
+function update(){
+  stop();const pr=PAIR[pk+'_'+ak];if(ik>=pr.iso.length)ik=0;
+  seg($('pI'),'i',pr.iso.map((x,i)=>[i,x]),ik);
+  S=model();table();
+  const vals=pr.v;
+  if(vals){$('rngI').style.left=vals[0]+'%';$('rngI').style.width=Math.max(1,vals[2]-vals[0])+'%';$('rngB').style.left=Math.round(S.tgt*100)+'%';$('rng').style.opacity=1;$('flag').innerHTML=''}
+  else{$('rng').style.opacity=.35;$('rngB').style.left=S.tgt*100+'%';$('rngI').style.width=0;$('flag').innerHTML='<div class="flag">Sem percentual publicado para este par. A simulação usa 50% apenas para ilustrar.</div>'}
+  const p=PAT[pk],a=AG[ak];
+  $('pairTitle').textContent=`${p.short} × ${a.name}: ${a.mech.toLowerCase()}`;
+  $('how').textContent=pr.how;$('place').textContent=pr.place;$('res').textContent=pr.res;
+  $('refs').innerHTML=pr.refs.map(([t,u])=>`<li><a href="${u}" target="_blank" rel="noopener">${t}</a></li>`).join('');
+  $('dishNote').textContent=ak==='str'?`${a.name} foi inoculado no lado direito e ${p.short} à esquerda, a 7 cm. A linha azul pontilhada mede o raio do patógeno na direção do agente.`:S.bac?`${a.name} foi riscado em estria no lado direito; o patógeno, à esquerda. A linha azul pontilhada mede o raio do patógeno na direção do agente.`:`Discos de micélio a 7 cm um do outro: ${p.short} à esquerda e ${a.name} à direita. A linha azul pontilhada mede o raio do patógeno na direção do agente.`;
+  micro();draw();
+}
+seg($('pP'),'p',Object.entries(PAT).map(([k,v])=>[k,v.short+' · '+(v.lab||v.dz.split(' ')[0]),v.col]),pk);
+seg($('pA'),'a',Object.entries(AG).map(([k,v])=>[k,v.name+' ('+v.type+')',v.spore]),ak);
+$('pP').onchange=e=>{pk=e.target.value;day=0;ik=1;update()};
+$('pA').onchange=e=>{ak=e.target.value;day=0;ik=1;update()};
+$('pI').onchange=e=>{ik=+e.target.value;S=model();table();update()};
+function stop(){clearInterval(timer);timer=null;$('play').textContent='▶ Incubar'}
+$('play').onclick=()=>{if(timer)return stop();if(day>=7)day=0;$('play').textContent='❚❚ Pausar';timer=setInterval(()=>{day=Math.min(7,day+.05);draw();if(day>=7)stop()},60)};
+$('day').oninput=e=>{stop();day=+e.target.value;draw()};
+$('reset').onclick=()=>{stop();day=0;draw()};
+const ro=new ResizeObserver(()=>draw());ro.observe($('cC'));
+update();
+}
+</script>
+</body>
+</html>
