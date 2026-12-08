@@ -2,7 +2,7 @@
 
 Simulações interativas de como agentes de biocontrole atuam contra fitopatógenos, baseadas em dados de ensaios publicados.
 
-**Acesse:** [ENDEREÇO DO SITE]
+**Acesse:** https://elencardoso-coder.github.io/Lab-Virtual-Controle-Biologico/
 
 ---
 
